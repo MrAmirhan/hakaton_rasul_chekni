@@ -14,7 +14,7 @@
       } catch (e) { document.documentElement.dataset.theme = "dark"; }
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=6" />
+  <link rel="stylesheet" href="css/style.css?v=8" />
 </head>
 <body>
   <!-- Загрузочный экран (показывается 2–3 секунды) -->
@@ -225,6 +225,10 @@
           <h3 class="section-subtitle">Отчёт (только давшие согласие)</h3>
           <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>Логин</th><th>Роль</th><th>⭐</th><th>Email</th><th>Уроков</th></tr></thead><tbody id="admin-report-body"></tbody></table></div>
         </div>
+        <div class="panel" style="margin-top:14px">
+          <h3 class="section-subtitle">Последние действия</h3>
+          <div class="table-wrap"><table class="table"><thead><tr><th>Пользователь</th><th>Действие</th><th>Когда</th></tr></thead><tbody id="admin-activity-body"></tbody></table></div>
+        </div>
       </div>
     </section>
   </main>
@@ -298,6 +302,6 @@
     </div>
   </div>
 
-  <script src="js/app.js?v=6"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

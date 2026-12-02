@@ -358,6 +358,8 @@ async function openLesson(id) {
   $("#lesson-back").onclick = () => openCourse(state.currentCourseSlug);
   renderLessonCard(l, true);
   showView("lesson");
+  // If already completed, show next-lesson actions right away
+  if (l.completed) _postLessonActions({ stars_awarded: 0 }).catch(() => {});
 }
 
 function readingMinutes(html) {
@@ -374,6 +376,29 @@ function renderLessonCard(l, withQuiz) {
     <div class="lesson-content">${l.content}</div>
     ${withQuiz && l.quiz ? `<div class="quiz"><h3>Проверь себя</h3><p class="muted">Нужно 60% для прохождения. Не спеши — подумай над каждым вопросом.</p><div id="quiz-questions"></div><div id="quiz-result"></div><button id="quiz-submit" class="btn btn-primary" ${l.completed ? "disabled" : ""}>${l.completed ? "Пройден ✓" : "Проверить ответы"}</button></div>` : ""}`;
   if (withQuiz && l.quiz) bindQuiz(l);
+  _attachCopyButtons();
+}
+
+function _attachCopyButtons() {
+  $$("#lesson-card pre").forEach((pre) => {
+    if (pre.querySelector(".copy-btn")) return;
+    const code = pre.querySelector("code");
+    if (!code) return;
+    const btn = document.createElement("button");
+    btn.className = "copy-btn";
+    btn.textContent = "Копировать";
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        btn.textContent = "Скопировано ✓";
+        setTimeout(() => { btn.textContent = "Копировать"; }, 2000);
+      } catch (_) {
+        toast("Выдели код и нажми Ctrl+C", "");
+      }
+    });
+    pre.appendChild(btn);
+  });
 }
 
 function bindQuiz(l) {
@@ -423,9 +448,58 @@ async function submitQuiz(id) {
   if (r.passed) {
     btn.textContent = "Пройден ✓"; refreshChips();
     toast(r.stars_awarded ? `+${r.stars_awarded} ⭐ за урок!` : "Урок пройден!", "pass");
+    _postLessonActions(r).catch(() => {});
   } else {
     btn.disabled = false; btn.textContent = "Проверить ещё раз";
   }
+}
+
+async function _postLessonActions(submitResult) {
+  if (!state.currentCourseSlug) return;
+  const lessonTitle = (state.currentLesson && state.currentLesson.data) ? state.currentLesson.data.title : "";
+  let detail;
+  try { detail = await api("/courses/courses/" + state.currentCourseSlug); } catch (_) { return; }
+  const done = detail.lessons.filter((l) => l.completed).length;
+  const total = detail.lessons.length;
+  const next = detail.lessons.find((l) => !l.completed && l.unlocked);
+  const allDone = done >= total;
+
+  const container = document.createElement("div");
+  container.className = "post-lesson-actions";
+
+  if (allDone) {
+    const msg = document.createElement("div");
+    msg.className = "course-complete-msg";
+    msg.textContent = `🎓 Курс «${detail.title}» полностью пройден! Так держать.`;
+    container.appendChild(msg);
+  }
+
+  const btnGroup = document.createElement("div");
+  btnGroup.className = "post-lesson-btns";
+
+  if (next) {
+    const nextBtn = document.createElement("button");
+    nextBtn.className = "btn btn-primary btn-sm";
+    nextBtn.textContent = "Следующий урок →";
+    nextBtn.onclick = () => openLesson(next.id);
+    btnGroup.appendChild(nextBtn);
+  }
+
+  const shareBtn = document.createElement("button");
+  shareBtn.className = "btn btn-ghost btn-sm";
+  shareBtn.textContent = "Поделиться в ленте 🌱";
+  shareBtn.onclick = () => {
+    const stars = submitResult.stars_awarded ? ` +${submitResult.stars_awarded} ⭐` : "";
+    const shareText = `Только что прошёл урок «${lessonTitle}»!${stars} Учусь на Progresio 🌱`;
+    showView("feed");
+    const pt = $("#post-text");
+    if (pt) { pt.value = shareText; pt.focus(); }
+  };
+  btnGroup.appendChild(shareBtn);
+
+  container.appendChild(btnGroup);
+  const box = $("#quiz-result") || $("#lesson-card");
+  if (box) box.appendChild(container);
 }
 
 /* --- Учительские курсы --- */
@@ -757,37 +831,76 @@ function bindAuth() {
   $("#hero-login").addEventListener("click", () => openAuth("login"));
   $("#hero-start").addEventListener("click", () => openAuth("register"));
   $("#btn-logout").addEventListener("click", logout);
-  $("#auth-close").addEventListener("click", () => $("#auth-modal").hidden = true);
-  $$(".tab").forEach((t) => t.addEventListener("click", () => switchAuthTab(t.dataset.tab)));
+  $("#auth-close").addEventListener("click", () => { $("#auth-modal").hidden = true; _clearAuthErrors(); });
+  $$(".tab").forEach((t) => t.addEventListener("click", () => { _clearAuthErrors(); switchAuthTab(t.dataset.tab); }));
   $$(".role-opt").forEach((r) => r.addEventListener("click", () => {
     $$(".role-opt").forEach((x) => x.classList.remove("active")); r.classList.add("active"); state.regRole = r.dataset.role;
   }));
 
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    _clearAuthErrors();
+    const btn = e.submitter || $("#login-form .btn-primary");
+    if (btn) { btn.disabled = true; btn.textContent = "Входим…"; }
     try {
       const r = await api("/auth/login", "POST", { login: $("#login-login").value.trim(), password: $("#login-password").value });
       setSession(r); $("#auth-modal").hidden = true; showView("dashboard");
-    } catch (err) { showErr("#login-error", err.message); }
+    } catch (err) {
+      showErr("#login-error", err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Войти"; }
+    }
   });
   $("#register-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    _clearAuthErrors();
+    const btn = e.submitter || $("#register-form .btn-primary");
+    if (btn) { btn.disabled = true; btn.textContent = "Создаём…"; }
     const email = $("#reg-email").value.trim() || null;
     try {
       const r = await api("/auth/register", "POST", { username: $("#reg-username").value.trim(), password: $("#reg-password").value, email, role: state.regRole, consent_data: $("#reg-consent").checked, consent_cookies: $("#reg-consent").checked });
-      if (r.email_verification_sent && r.demo_code) { state.pendingToken = r.token; $("#demo-code-box").textContent = r.demo_code; switchForm("verify"); }
-      else { setSession(r); $("#auth-modal").hidden = true; showView("dashboard"); }
-    } catch (err) { showErr("#register-error", err.message); }
+      if (r.email_verification_sent && r.demo_code) {
+        state.pendingToken = r.token;
+        state.pendingEmail = email;
+        $("#demo-code-box").textContent = r.demo_code;
+        // Блокируем вкладки, пока идёт верификация
+        $$(".tab").forEach((t) => t.disabled = true);
+        switchForm("verify");
+      } else {
+        setSession(r); $("#auth-modal").hidden = true; showView("dashboard");
+      }
+    } catch (err) {
+      showErr("#register-error", err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Создать аккаунт"; }
+    }
   });
   $("#verify-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = $("#reg-email").value.trim();
+    _clearAuthErrors();
+    const btn = e.submitter || $("#verify-form .btn-primary");
+    if (btn) { btn.disabled = true; btn.textContent = "Проверяем…"; }
+    const email = state.pendingEmail || $("#reg-email").value.trim();
     try {
       await api("/auth/verify-email", "POST", { email, code: $("#verify-code").value.trim() });
-      state.token = state.pendingToken; const me = await api("/auth/me"); state.user = me;
-      localStorage.setItem("progresio_token", state.token); localStorage.setItem("progresio_user", JSON.stringify(me));
+      state.token = state.pendingToken;
+      const me = await api("/auth/me");
+      state.user = me;
+      localStorage.setItem("progresio_token", state.token);
+      localStorage.setItem("progresio_user", JSON.stringify(me));
+      $$(".tab").forEach((t) => t.disabled = false);
       showLoggedIn(); $("#auth-modal").hidden = true; showView("dashboard");
-    } catch (err) { showErr("#verify-error", err.message); }
+    } catch (err) {
+      showErr("#verify-error", err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Подтвердить"; }
+    }
+  });
+}
+
+function _clearAuthErrors() {
+  ["#login-error", "#register-error", "#verify-error"].forEach((sel) => {
+    const el = $(sel); if (el) el.hidden = true;
   });
 }
 function setSession(r) { state.token = r.token; state.user = r.user; localStorage.setItem("progresio_token", r.token); localStorage.setItem("progresio_user", JSON.stringify(r.user)); showLoggedIn(); }
@@ -829,6 +942,13 @@ async function loadAdmin() {
     renderCourseChart(lc.courses);
     const rep = await api("/admin/report", "GET", null, state.adminToken);
     $("#admin-report-body").innerHTML = rep.users.length ? rep.users.map((u) => `<tr><td>${u.id}</td><td>${escapeHtml(u.username)}</td><td>${escapeHtml(u.role)}</td><td>⭐${u.stars}</td><td>${escapeHtml(u.email || "—")}</td><td>${u.lessons_done}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">Нет пользователей с согласием.</td></tr>`;
+    const act = await api("/admin/activity", "GET", null, state.adminToken);
+    const actBody = $("#admin-activity-body");
+    if (actBody) {
+      actBody.innerHTML = act.activity.length
+        ? act.activity.map((a) => `<tr><td>${escapeHtml(a.username)}</td><td>${escapeHtml(a.action)}</td><td>${escapeHtml((a.ts || "").slice(0, 16).replace("T", " "))}</td></tr>`).join("")
+        : `<tr><td colspan="3" class="muted">Нет данных</td></tr>`;
+    }
   } catch (err) { toast("Ошибка админки: " + err.message, "error"); }
 }
 function renderRegChart(days) {

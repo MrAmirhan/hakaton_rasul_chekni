@@ -260,12 +260,20 @@ h1, h2, h3, .hero-title, .section-title, .brand-name, .lesson-card h2, .lesson-c
 .lesson-card ul, .lesson-card ol { margin: 0 0 14px 24px; color: var(--text-soft); }
 .lesson-card li { margin-bottom: 6px; }
 .lesson-card code { background: var(--glass-2); padding: 2px 6px; border-radius: 4px; font-family: "Cascadia Code", Consolas, monospace; font-size: 0.88em; color: var(--code-text); }
-.lesson-card pre { background: var(--pre-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; overflow-x: auto; margin: 0 0 18px; }
+.lesson-card pre { background: var(--pre-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; overflow-x: auto; margin: 0 0 18px; position: relative; }
 .lesson-card pre code { background: none; padding: 0; color: var(--pre-text); font-size: 14px; }
+.copy-btn { position: absolute; top: 8px; right: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); padding: 3px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity .15s, color .12s; font-family: inherit; }
+.lesson-card pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--text); }
 .lesson-img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); margin: 6px 0 18px; }
-.tip { background: var(--tip-bg); border: 1px solid rgba(143, 191, 159, 0.3); border-radius: 8px; padding: 12px 16px; margin-top: 8px; color: var(--tip-text); }
+.tip, .lesson-card .tip, .lesson-card p.tip { background: var(--tip-bg); border: 1px solid rgba(143, 191, 159, 0.3); border-radius: 8px; padding: 12px 16px; margin-top: 8px; margin-bottom: 14px; color: var(--tip-text) !important; }
 .topic { margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 .topic:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+/* --- Действия после урока --- */
+.post-lesson-actions { margin-top: 14px; }
+.post-lesson-btns { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 10px; }
+.course-complete-msg { background: rgba(120, 192, 138, 0.10); border: 1px solid rgba(120, 192, 138, 0.35); color: var(--success); border-radius: 8px; padding: 12px 16px; font-weight: 600; margin-bottom: 4px; }
 
 /* --- Тест --- */
 .quiz { margin-top: 28px; border-top: 1px solid var(--border); padding-top: 22px; font-family: "Segoe UI", system-ui, sans-serif; }
@@ -423,6 +431,15 @@ textarea.input { resize: vertical; font-family: inherit; }
 #consent-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 95; background: var(--surface); border-top: 1px solid var(--border); padding: 14px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
 .consent-actions { display: flex; gap: 9px; margin-left: auto; }
 
+/* --- Полоса прокрутки --- */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--glass-2); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border); }
+
+/* --- Фокус --- */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
 @media (max-width: 640px) {
   .topbar-inner { padding: 10px 14px; gap: 10px; }
   .topnav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; margin: 0; padding-bottom: 2px; }
@@ -432,4 +449,7 @@ textarea.input { resize: vertical; font-family: inherit; }
   .lesson-card { padding: 22px 18px; }
   .lesson-content { font-size: 16.5px; }
   .site-footer { flex-direction: column; }
+  .post-lesson-btns { flex-direction: column; }
+  .post-lesson-btns .btn { width: 100%; }
+  .chats-layout { min-height: 500px; }
 }
