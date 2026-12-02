@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Progresio — расти каждый день</title>
+  <script>
+    /* Тема применяется до отрисовки страницы, чтобы не было вспышки. */
+    (function () {
+      try {
+        var t = localStorage.getItem("progresio_theme");
+        if (!t) t = (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "dark"; }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=6" />
+</head>
+<body>
+  <!-- Загрузочный экран (показывается 2–3 секунды) -->
+  <div id="loader">
+    <div class="loader-orb"></div>
+    <div class="loader-logo">🌱 Progresio</div>
+    <div class="loader-bar"><div id="loader-fill"></div></div>
+    <div class="loader-sub" id="loader-sub">Загружаем знания…</div>
+  </div>
+
+  <div id="snow-layer" class="snow-layer" aria-hidden="true"></div>
+
+  <!-- ============ ШАПКА ============ -->
+  <header class="topbar" id="topbar" hidden>
+    <div class="topbar-inner">
+      <a class="brand" href="#" data-nav="dashboard">🌱 <span class="brand-name">Progresio</span></a>
+      <nav class="topnav">
+        <a href="#" data-nav="dashboard">Главная</a>
+        <a href="#" data-nav="feed">Лента</a>
+        <a href="#" data-nav="leaderboard">Рейтинг</a>
+        <a href="#" data-nav="chats">Чаты</a>
+        <a href="#" data-nav="teacher" id="nav-teacher" hidden>Учителю</a>
+        <a href="#" data-nav="admin">Админ</a>
+      </nav>
+      <div class="topbar-right">
+        <button id="theme-toggle" class="icon-btn" title="Сменить тему" aria-label="Сменить тему">🌙</button>
+        <button id="snow-toggle" class="icon-btn" title="Снег" aria-label="Включить или выключить снег" aria-pressed="true">❄️</button>
+        <span id="rank-chip" class="rank-chip" title="Твой ранг">⭐ 0 · Новичок</span>
+        <span id="streak-chip" class="streak-chip">🔥 0</span>
+        <span id="user-chip" class="user-chip"></span>
+        <button id="btn-login" class="btn btn-ghost btn-sm">Войти</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" hidden>Выйти</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- ============ ЛЕНДИНГ ============ -->
+    <section id="view-landing" class="view" hidden>
+      <div class="hero">
+        <p class="hero-badge">Учись в своём темпе, без гонки</p>
+        <h1 class="hero-title">Расти <em>каждый день</em></h1>
+        <p class="hero-sub">Python, English и Java. Длинные уроки, после которых остаётся понимание, а не галочка. И наставник, который помнит, где ты остановился.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-lg" id="hero-start">Начать бесплатно</button>
+          <button class="btn btn-ghost" id="hero-login">У меня есть аккаунт</button>
+        </div>
+        <div class="hero-features">
+          <div class="feature">10–15 минут на урок</div>
+          <div class="feature">Наставник знает твой прогресс</div>
+          <div class="feature">Страйк</div>
+          <div class="feature">Рейтинг</div>
+        </div>
+      </div>
+      <div class="courses-section">
+        <h2 class="section-title center">Выбери направление</h2>
+        <div id="landing-courses" class="course-grid"></div>
+      </div>
+    </section>
+
+    <!-- ============ ДАШБОРД ============ -->
+    <section id="view-dashboard" class="view" hidden>
+      <div class="dash-head">
+        <div>
+          <h2 id="dash-greeting" class="section-title">Привет!</h2>
+          <p id="dash-progress-line" class="muted"></p>
+        </div>
+        <div id="dash-stats" class="stat-row"></div>
+      </div>
+      <div id="dash-continue" class="continue-card" hidden></div>
+      <div id="dash-tip" class="dash-tip"></div>
+      <div class="quick-links">
+        <button class="quick-card" data-nav="feed"><span>📣</span><b>Лента</b><small>посты и лайки</small></button>
+        <button class="quick-card" data-nav="leaderboard"><span>🏆</span><b>Рейтинг</b><small>звёзды и ранги</small></button>
+        <button class="quick-card" data-nav="chats"><span>💬</span><b>Чаты</b><small>общение</small></button>
+      </div>
+      <div class="courses-section">
+        <h3 class="section-subtitle">Твои курсы</h3>
+        <div id="dash-courses" class="course-grid"></div>
+      </div>
+      <div class="courses-section">
+        <h3 class="section-subtitle">Курсы учителей</h3>
+        <div id="dash-teacher-courses" class="course-grid"></div>
+      </div>
+    </section>
+
+    <!-- ============ КУРС ============ -->
+    <section id="view-course" class="view" hidden>
+      <button class="btn btn-ghost btn-sm" data-nav="dashboard">← Назад</button>
+      <div id="course-head" class="course-head"></div>
+      <div id="course-lessons" class="lesson-list"></div>
+    </section>
+
+    <!-- ============ УРОК ============ -->
+    <section id="view-lesson" class="view" hidden>
+      <button class="btn btn-ghost btn-sm" id="lesson-back">← Назад</button>
+      <article id="lesson-card" class="lesson-card"></article>
+    </section>
+
+    <!-- ============ ЛЕНТА ============ -->
+    <section id="view-feed" class="view" hidden>
+      <h2 class="section-title">Лента сообщества</h2>
+      <p class="muted">Маленькая победа тоже повод написать. Даже если это «я наконец понял циклы».</p>
+      <div class="panel composer">
+        <textarea id="post-text" class="input" rows="2" placeholder="Что нового? Поделись победой или задай вопрос…"></textarea>
+        <div class="composer-actions"><button id="post-send" class="btn btn-primary btn-sm">Опубликовать</button></div>
+      </div>
+      <div id="feed-list" class="feed-list"></div>
+    </section>
+
+    <!-- ============ РЕЙТИНГ ============ -->
+    <section id="view-leaderboard" class="view" hidden>
+      <h2 class="section-title">Рейтинг учеников</h2>
+      <p class="muted">10 рангов · каждые 100 ⭐ — новый ранг. Ты в этом списке тоже есть.</p>
+      <div id="my-rating" class="panel my-rating"></div>
+      <div id="leaderboard-list" class="lb-list"></div>
+    </section>
+
+    <!-- ============ ЧАТЫ ============ -->
+    <section id="view-chats" class="view" hidden>
+      <h2 class="section-title">Сообщения</h2>
+      <div class="chats-layout">
+        <div class="chats-side">
+          <input id="chat-search" class="input" placeholder="Найти человека по имени…" autocomplete="off" />
+          <div id="chat-search-results" class="chat-results"></div>
+          <div id="chats-list" class="chats-list"></div>
+        </div>
+        <div class="chats-main" id="chats-main">
+          <p class="muted" id="chat-placeholder">Выбери чат или найди человека по имени. Здесь пока тихо 🙂</p>
+          <div id="chat-window" hidden>
+            <div class="chat-window-head"><span id="chat-peer-name"></span></div>
+            <div id="chat-window-msgs" class="chat-window-msgs"></div>
+            <form id="direct-chat-form" class="chat-form">
+              <input id="direct-chat-input" class="input" placeholder="Напиши что-нибудь…" autocomplete="off" />
+              <button class="btn btn-primary btn-sm" type="submit">➤</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ УЧИТЕЛЮ ============ -->
+    <section id="view-teacher" class="view" hidden>
+      <h2 class="section-title">Кабинет учителя</h2>
+      <div class="teacher-grid">
+        <div class="panel">
+          <h3 class="section-subtitle">Создать курс</h3>
+          <form id="teacher-course-form" class="stack">
+            <input id="tc-title" class="input" placeholder="Название курса" />
+            <input id="tc-desc" class="input" placeholder="Описание" />
+            <input id="tc-points" class="input" type="number" placeholder="Звёзды за прохождение (например 50)" />
+            <button class="btn btn-primary" type="submit">Создать курс</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3 class="section-subtitle">Мои курсы</h3>
+          <div id="my-teacher-courses" class="stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ КУРС УЧИТЕЛЯ (деталь) ============ -->
+    <section id="view-teacher-course" class="view" hidden>
+      <button class="btn btn-ghost btn-sm" data-nav="teacher">← Назад</button>
+      <div id="tcourse-head" class="course-head"></div>
+      <div id="tcourse-lessons" class="lesson-list"></div>
+      <div class="panel" id="add-lesson-box" hidden>
+        <h3 class="section-subtitle">Добавить урок</h3>
+        <form id="teacher-lesson-form" class="stack">
+          <input id="tl-title" class="input" placeholder="Название урока" />
+          <textarea id="tl-content" class="input" rows="4" placeholder="Текст урока (можно с разметкой)"></textarea>
+          <button class="btn btn-primary" type="submit">Добавить урок</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ АДМИН ============ -->
+    <section id="view-admin" class="view" hidden>
+      <div class="admin-login" id="admin-login">
+        <h2 class="section-title">Вход для администратора</h2>
+        <form id="admin-login-form" class="stack">
+          <input id="admin-user" class="input" placeholder="Логин" value="Admin" />
+          <input id="admin-pass" class="input" type="password" placeholder="Пароль" />
+          <button class="btn btn-primary" type="submit">Войти</button>
+          <p id="admin-login-error" class="error" hidden></p>
+        </form>
+      </div>
+      <div id="admin-panel" hidden>
+        <div class="admin-head">
+          <h2 class="section-title">Админ-панель</h2>
+          <button id="admin-logout" class="btn btn-ghost btn-sm">Выйти</button>
+        </div>
+        <p id="privacy-note" class="privacy-note"></p>
+        <div class="panel award-box">
+          <h3 class="section-subtitle">Выдать звёзды ⭐</h3>
+          <form id="award-form" class="award-form">
+            <input id="award-user" class="input" placeholder="Логин пользователя" />
+            <input id="award-stars" class="input" type="number" placeholder="Звёзды" />
+            <button class="btn btn-primary btn-sm" type="submit">Выдать</button>
+          </form>
+        </div>
+        <div id="admin-stat-cards" class="stat-grid"></div>
+        <div class="admin-charts">
+          <div class="panel"><h3 class="section-subtitle">Регистрации за 14 дней</h3><div id="chart-registrations" class="bar-chart"></div></div>
+          <div class="panel"><h3 class="section-subtitle">Уроки по курсам</h3><div id="chart-courses" class="hbar-chart"></div></div>
+        </div>
+        <div class="panel">
+          <h3 class="section-subtitle">Отчёт (только давшие согласие)</h3>
+          <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>Логин</th><th>Роль</th><th>⭐</th><th>Email</th><th>Уроков</th></tr></thead><tbody id="admin-report-body"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>🌱 Progresio</span>
+    <span>Сделано с любовью, без спешки · зима 2026</span>
+  </footer>
+
+  <!-- ============ МОДАЛКА АВТОРИЗАЦИИ ============ -->
+  <div id="auth-modal" class="modal-backdrop" hidden>
+    <div class="modal">
+      <button class="modal-close" id="auth-close">✕</button>
+      <div class="tabs">
+        <button class="tab active" data-tab="login">Вход</button>
+        <button class="tab" data-tab="register">Регистрация</button>
+      </div>
+      <form id="login-form" class="stack">
+        <input id="login-login" class="input" placeholder="Логин или email" />
+        <input id="login-password" class="input" type="password" placeholder="Пароль" />
+        <button class="btn btn-primary" type="submit">Войти</button>
+        <p id="login-error" class="error" hidden></p>
+      </form>
+      <form id="register-form" class="stack" hidden>
+        <input id="reg-username" class="input" placeholder="Логин" />
+        <input id="reg-password" class="input" type="password" placeholder="Пароль" />
+        <input id="reg-email" class="input" type="email" placeholder="Email (по желанию)" />
+        <div class="role-pick">
+          <button type="button" class="role-opt active" data-role="student">🎓 Ученик</button>
+          <button type="button" class="role-opt" data-role="teacher">👩‍🏫 Учитель</button>
+        </div>
+        <label class="check"><input type="checkbox" id="reg-consent" /> Согласен на обработку данных и cookie</label>
+        <button class="btn btn-primary" type="submit">Создать аккаунт</button>
+        <p id="register-error" class="error" hidden></p>
+      </form>
+      <form id="verify-form" class="stack" hidden>
+        <p class="muted">Код «отправлен» на email. В демо-режиме он показан ниже.</p>
+        <p id="demo-code-box" class="demo-code"></p>
+        <input id="verify-code" class="input" placeholder="6-значный код" maxlength="6" />
+        <button class="btn btn-primary" type="submit">Подтвердить</button>
+        <p id="verify-error" class="error" hidden></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ ИИ-ЧАТ (плавающий) ============ -->
+  <div id="chat-widget">
+    <button id="chat-toggle" class="chat-fab" title="Наставник Прошка">🤖</button>
+    <div id="chat-panel" class="chat-panel" hidden>
+      <div class="chat-head">
+        <span>🤖 Прошка · <span id="chat-engine" class="engine-badge">наставник</span></span>
+        <button id="chat-close" class="chat-close">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" class="input" placeholder="Спроси что угодно про учёбу…" autocomplete="off" />
+        <button class="btn btn-primary btn-sm" type="submit">➤</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ ТОСТЫ ============ -->
+  <div id="toast-box" class="toast-box" aria-live="polite"></div>
+
+  <!-- ============ БАННЕР СОГЛАСИЙ ============ -->
+  <div id="consent-banner" hidden>
+    <p>🍪 Cookie нужны, чтобы страйк и рейтинг работали как надо. Спама не будет.</p>
+    <div class="consent-actions">
+      <button id="consent-accept" class="btn btn-primary btn-sm">Хорошо</button>
+      <button id="consent-decline" class="btn btn-ghost btn-sm">Без cookie</button>
+    </div>
+  </div>
+
+  <script src="js/app.js?v=6"></script>
+</body>
+</html>
